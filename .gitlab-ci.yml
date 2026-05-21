@@ -1,0 +1,81 @@
+stages:
+  - build
+
+variables:
+  BUILDROOT_VERSION: "2025.02.13"
+  BUILDROOT_DIR: "buildroot-${BUILDROOT_VERSION}"
+  FORCE_UNSAFE_CONFIGURE: "1"
+
+build_rpi_zero_w:
+  stage: build
+  image: debian:bookworm
+
+  when: manual
+
+  before_script:
+    - apt-get update
+    - >
+      apt-get install -y
+      build-essential
+      wget
+      cpio
+      unzip
+      rsync
+      bc
+      bzip2
+      file
+      perl
+      python3
+      git
+      libncurses-dev
+
+  script:
+    - wget https://buildroot.org/downloads/buildroot-${BUILDROOT_VERSION}.tar.gz
+    - tar xzf buildroot-${BUILDROOT_VERSION}.tar.gz
+
+    - rm -r ${BUILDROOT_DIR}/board/raspberrypi0w
+    - cp -r board/* ${BUILDROOT_DIR}/board/
+
+    - chmod +x ${BUILDROOT_DIR}/board/raspberrypi0w/rootfs_overlay/etc/init.d/*
+
+    - cd ${BUILDROOT_DIR}
+
+    - make raspberrypi0w_defconfig
+
+    - |
+      cat >> .config << EOF
+
+      # WiFi - WPA Supplicant
+      BR2_PACKAGE_WPA_SUPPLICANT=y
+      BR2_PACKAGE_WPA_SUPPLICANT_NL80211=y
+      BR2_PACKAGE_WPA_SUPPLICANT_WEXT=y
+      BR2_PACKAGE_WPA_SUPPLICANT_PASSPHRASE=y
+
+      # Firmware WiFi BCM43438
+      BR2_PACKAGE_BRCMFMAC_SDIO_FIRMWARE_RPI=y
+      BR2_PACKAGE_BRCMFMAC_SDIO_FIRMWARE_RPI_WIFI=y
+
+      # SSH
+      BR2_PACKAGE_OPENSSH=y
+      BR2_PACKAGE_OPENSSH_SERVER=y
+      BR2_PACKAGE_OPENSSH_KEY_UTILS=y
+
+      # ifupdown
+      BR2_PACKAGE_IFUPDOWN_SCRIPTS=y
+      BR2_ROOTFS_OVERLAY="board/raspberrypi0w/rootfs_overlay"
+
+      # MQTT
+      BR2_PACKAGE_MOSQUITTO=y
+      BR2_PACKAGE_MOSQUITTO_BROKER=y
+
+      BR2_TARGET_GENERIC_ROOT_PASSWD="${ROOT_PASSWORD}"
+      EOF
+
+    - make olddefconfig
+    - make -j$(nproc)
+
+  artifacts:
+    name: "campomatic-rpi0w-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - buildroot-2025.02.13/output/images/sdcard.img
+    expire_in: 30 days

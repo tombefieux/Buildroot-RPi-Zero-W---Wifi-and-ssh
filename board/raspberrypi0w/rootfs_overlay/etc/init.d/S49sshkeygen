@@ -1,0 +1,8 @@
+#!/bin/sh
+for type in rsa ecdsa ed25519; do
+    keyfile="/etc/ssh/ssh_host_${type}_key"
+    if [ ! -f "$keyfile" ]; then
+        echo "Génération clé SSH: $type"
+        ssh-keygen -t $type -N "" -f "$keyfile"
+    fi
+done

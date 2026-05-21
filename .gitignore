@@ -1,0 +1,10 @@
+# Ignorer tout Buildroot sauf notre config
+*
+!.gitignore
+!configs/
+!configs/raspberrypi0w_wifi_ssh_defconfig
+!board/
+!board/raspberrypi0w/
+!board/raspberrypi0w/**
+!README.md
+!.gitlab-ci.yml

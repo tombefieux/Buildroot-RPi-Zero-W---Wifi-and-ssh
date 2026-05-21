@@ -1,0 +1,34 @@
+# /etc/ssh/sshd_config
+
+Port 22
+Protocol 2
+
+HostKey /etc/ssh/ssh_host_rsa_key
+HostKey /etc/ssh/ssh_host_ecdsa_key
+HostKey /etc/ssh/ssh_host_ed25519_key
+
+PermitRootLogin yes
+PubkeyAuthentication yes
+AuthorizedKeysFile .ssh/authorized_keys
+
+PasswordAuthentication yes
+PermitEmptyPasswords no
+
+LoginGraceTime 30
+MaxAuthTries 3
+MaxSessions 5
+
+AllowAgentForwarding yes
+AllowTcpForwarding yes
+X11Forwarding no
+
+ClientAliveInterval 60
+ClientAliveCountMax 3
+
+SyslogFacility AUTH
+LogLevel INFO
+
+PrintMotd yes
+PrintLastLog yes
+AcceptEnv LANG LC_*
+Subsystem sftp /usr/lib/ssh/sftp-server

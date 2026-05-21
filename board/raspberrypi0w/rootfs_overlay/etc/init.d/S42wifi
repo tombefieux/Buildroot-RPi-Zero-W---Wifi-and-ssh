@@ -1,0 +1,64 @@
+#!/bin/sh
+
+LOG="/var/log/wifi.log"
+WPA_CONF="/etc/wpa_supplicant/wpa_supplicant.conf"
+TIMEOUT=30
+
+log() { echo "[$(date '+%H:%M:%S')] $*" >> $LOG; }
+
+start() {
+    echo "=== BOOT $(date) ===" > $LOG
+    log "Script S42wifi started"
+
+    log "wpa_supplicant.conf content:"
+    cat $WPA_CONF >> $LOG 2>&1
+
+    log "Available network interfaces:"
+    ip link >> $LOG 2>&1
+
+    /sbin/modprobe brcmfmac >> $LOG 2>&1 || true
+    sleep 3
+
+    log "After modprobe:"
+    ip link >> $LOG 2>&1
+
+    if ! ip link show wlan0 > /dev/null 2>&1; then
+        log "ERROR: wlan0  unavailable - missing firmware?"
+        ls /lib/firmware/brcm/ >> $LOG 2>&1
+        return 1
+    fi
+
+    ip link set wlan0 up
+    log "wlan0 up"
+
+    wpa_supplicant -B -i wlan0 -c $WPA_CONF -D nl80211,wext \
+        -P /var/run/wpa_supplicant.pid >> $LOG 2>&1
+    log "wpa_supplicant started (code: $?)"
+
+    local count=0
+    while [ $count -lt $TIMEOUT ]; do
+        if ip -4 addr show wlan0 | grep -q inet; then
+            log "WiFi connected!"
+            break
+        fi
+        sleep 1; count=$((count + 1))
+    done
+
+    [ $count -eq $TIMEOUT ] && log "TIMEOUT WiFi connection"
+
+    udhcpc -i wlan0 -t 10 -T 3 >> $LOG 2>&1
+    log "IP: $(ip -4 addr show wlan0 2>/dev/null | grep inet | awk '{print $2}')"
+}
+
+stop() {
+    kill $(cat /var/run/wpa_supplicant.pid 2>/dev/null) 2>/dev/null || true
+    ip link set wlan0 down 2>/dev/null || true
+}
+
+case "$1" in
+    start)   start ;;
+    stop)    stop ;;
+    restart) stop; start ;;
+    *) echo "To use: $0 {start|stop|restart}"; exit 1 ;;
+esac
+exit $?
